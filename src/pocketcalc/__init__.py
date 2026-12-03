@@ -1,4 +1,4 @@
-from pocketcalc.operations import add, divide, multiply, subtract
+from pocketcalc.operations import add, divide, multiply, power, subtract
 
 
 try:
@@ -6,4 +6,4 @@ try:
 except ImportError:
     __version__ = "0.0.0.dev0"
 
-__all__ = ["__version__", "add", "divide", "multiply", "subtract"]
+__all__ = ["__version__", "add", "divide", "multiply", "power", "subtract"]

@@ -1,0 +1,57 @@
+name: 'Reserve Version Tag'
+description: 'Resolve the version of a channel and create its tag on the current commit'
+
+# The calling job needs the contents: write permission and a checkout with the full history.
+
+inputs:
+  channel:
+    required: true
+    description: 'Channel passed to scripts/resolve_version.py: release or testing'
+
+outputs:
+  version:
+    description: 'Resolved version without the leading v'
+    value: ${{ steps.reserve.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Reserve tag
+      id: reserve
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CHANNEL: ${{ inputs.channel }}
+      run: |
+        # Concurrent runs can resolve the same candidate number. The tag API rejects the second
+        # creation, so the loop refreshes the tags and resolves again. A final version resolves
+        # to the same tag every time and is accepted when it already points at this commit; a
+        # candidate never is.
+        reserved=""
+        for attempt in 1 2 3 4 5; do
+          version=$(python3 scripts/resolve_version.py "$CHANNEL")
+          tag="v$version"
+          echo "Attempt $attempt: $tag"
+          # gh prints the error body on stdout for a missing ref, so the exit status decides.
+          if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            existing=""
+          fi
+          # Only a final version may reuse its tag. A candidate tag that already exists belongs
+          # to another run, even on the same commit, so the loop moves to the next number.
+          if [ "$existing" = "$GITHUB_SHA" ] && [[ "$version" != *-rc.* ]]; then
+            reserved=$version
+            break
+          fi
+          if [ -z "$existing" ] && gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null; then
+            reserved=$version
+            break
+          fi
+          git fetch --tags --force --quiet
+        done
+        if [ -z "$reserved" ]; then
+          echo "::error::Could not reserve a tag for the $CHANNEL version on $GITHUB_SHA."
+          exit 1
+        fi
+        echo "version=$reserved" >> "$GITHUB_OUTPUT"
+        echo "Tagged \`v$reserved\` on \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"

@@ -1,9 +1,13 @@
-"""Single source of the package version for releases, pre-releases and local builds.
+"""Single source of the package version for releases, release candidates and local builds.
 
-`VERSION` holds the MAJOR.MINOR series. The patch is the number of commits on the first-parent
-chain of HEAD since the commit that last changed `VERSION`; on `main`, every first-parent commit
-is a pull request merge, so the patch counts the merges of the series and the merge that bumps
+`VERSION` holds the MAJOR.MINOR series. On `main`, the patch is the number of commits on the
+first-parent chain since the commit that last changed `VERSION`; every first-parent commit is a
+pull request merge, so the patch counts the merges of the series and the merge that bumps
 `VERSION` resolves to patch 0.
+
+A commit outside `main` has no final version. It resolves to the next release candidate of the
+version its merge would produce: patch 0 of the new series when the branch changes `VERSION`,
+otherwise the patch after the current tip of `main`.
 
 Kept stdlib-only: the CI resolves the version on a bare runner interpreter before any project
 dependency is installed, and `build.py` imports it for local builds.
@@ -20,9 +24,11 @@ from pathlib import Path
 
 ROOT_FOLDER = Path(__file__).resolve().parent.parent
 SERIES_FILE = "VERSION"
+MAIN_REF = "origin/main"
 DEV_FALLBACK = "0.0.0.dev0"
 
 _SERIES = re.compile(r"(\d+)\.(\d+)")
+_CANDIDATE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)-rc\.(\d+)")
 
 
 class VersionError(RuntimeError):
@@ -34,26 +40,33 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
-def read_series(root: Path) -> tuple[int, int]:
-    text = (root / SERIES_FILE).read_text(encoding="utf-8").strip()
+def _is_ancestor(root: Path, rev: str, of: str) -> bool:
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", rev, of], cwd=root, capture_output=True
+    )
+    return result.returncode == 0
+
+
+def read_series(root: Path, rev: str = "HEAD") -> tuple[int, int]:
+    text = _git(root, "show", f"{rev}:{SERIES_FILE}")
     match = _SERIES.fullmatch(text)
     if match is None:
         raise VersionError(f"{SERIES_FILE} must hold MAJOR.MINOR, found {text!r}")
     return int(match[1]), int(match[2])
 
 
-def count_patch(root: Path) -> int:
+def count_patch(root: Path, rev: str = "HEAD") -> int:
     # --first-parent makes a merge commit count as the change to VERSION, so the anchor is the
     # merge on main rather than the feature-branch commit it brought in.
-    anchor = _git(root, "log", "-1", "--first-parent", "--format=%H", "--", SERIES_FILE)
+    anchor = _git(root, "log", "-1", "--first-parent", "--format=%H", rev, "--", SERIES_FILE)
     if not anchor:
         raise VersionError(f"{SERIES_FILE} is not committed")
-    return int(_git(root, "rev-list", "--count", "--first-parent", f"{anchor}..HEAD"))
+    return int(_git(root, "rev-list", "--count", "--first-parent", f"{anchor}..{rev}"))
 
 
-def resolve_base(root: Path) -> str:
-    major, minor = read_series(root)
-    return f"{major}.{minor}.{count_patch(root)}"
+def resolve_base(root: Path, rev: str = "HEAD") -> str:
+    major, minor = read_series(root, rev)
+    return f"{major}.{minor}.{count_patch(root, rev)}"
 
 
 def _require_full_history(root: Path) -> None:
@@ -65,23 +78,49 @@ def _tag_exists(root: Path, tag: str) -> bool:
     return bool(_git(root, "tag", "--list", tag))
 
 
-def resolve_release_version(root: Path = ROOT_FOLDER) -> str:
+def _on_main(root: Path, main: str) -> bool:
+    head = _git(root, "rev-parse", "HEAD")
+    return head in _git(root, "rev-list", "--first-parent", main).split()
+
+
+def predict_merged_base(root: Path, main: str = MAIN_REF) -> str:
+    series = read_series(root)
+    main_series = read_series(root, main)
+    fork = _git(root, "merge-base", "HEAD", main)
+    # The merge keeps the branch's VERSION only when the branch changed it and main has not
+    # already moved to the same series.
+    if series != read_series(root, fork) and series != main_series:
+        return f"{series[0]}.{series[1]}.0"
+    return f"{main_series[0]}.{main_series[1]}.{count_patch(root, main) + 1}"
+
+
+def resolve_release_version(root: Path = ROOT_FOLDER, main: str = MAIN_REF) -> str:
     _require_full_history(root)
-    base = resolve_base(root)
+    if not _on_main(root, main):
+        raise VersionError(f"HEAD is not on the first-parent chain of {main}")
+    return resolve_base(root)
+
+
+def resolve_candidate_version(root: Path = ROOT_FOLDER, main: str = MAIN_REF) -> str:
+    _require_full_history(root)
+    if _is_ancestor(root, "HEAD", main):
+        raise VersionError(f"HEAD is already merged into {main}; build from {main} instead")
+    base = predict_merged_base(root, main)
     if _tag_exists(root, f"v{base}"):
-        raise VersionError(f"v{base} is already released; nothing was merged since")
-    return base
-
-
-def resolve_prerelease_version(root: Path = ROOT_FOLDER) -> str:
-    base = resolve_release_version(root)
-    candidate = re.compile(rf"v{re.escape(base)}-rc\.(\d+)")
+        raise VersionError(f"v{base} is already tagged; update the branch from {main}")
     numbers = [
-        int(match[1])
+        int(match[4])
         for tag in _git(root, "tag", "--list", f"v{base}-rc.*").split()
-        if (match := candidate.fullmatch(tag))
+        if (match := _CANDIDATE_TAG.fullmatch(tag))
     ]
     return f"{base}-rc.{max(numbers, default=0) + 1}"
+
+
+def resolve_testing_version(root: Path = ROOT_FOLDER, main: str = MAIN_REF) -> str:
+    _require_full_history(root)
+    if _on_main(root, main):
+        return resolve_base(root)
+    return resolve_candidate_version(root, main)
 
 
 def resolve_dev_version(root: Path = ROOT_FOLDER) -> str:
@@ -100,22 +139,40 @@ def resolve_dev_version(root: Path = ROOT_FOLDER) -> str:
     return f"{base}.dev0+{local}"
 
 
+def stale_candidate_tags(root: Path, version: str) -> list[str]:
+    released = tuple(int(part) for part in version.split("."))
+    return [
+        tag
+        for tag in _git(root, "tag", "--list", "v*-rc.*").split()
+        if (match := _CANDIDATE_TAG.fullmatch(tag))
+        and tuple(int(part) for part in match.groups()[:3]) <= released
+    ]
+
+
 _RESOLVERS = {
     "release": resolve_release_version,
-    "rc": resolve_prerelease_version,
+    "rc": resolve_candidate_version,
+    "testing": resolve_testing_version,
     "dev": resolve_dev_version,
 }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Print the version for a channel.")
-    parser.add_argument("channel", choices=sorted(_RESOLVERS))
+    commands = parser.add_subparsers(dest="command", required=True)
+    for channel in sorted(_RESOLVERS):
+        commands.add_parser(channel)
+    stale = commands.add_parser("stale-rc", help="List candidate tags superseded by a release.")
+    stale.add_argument("version")
     args = parser.parse_args(argv)
     try:
-        print(_RESOLVERS[args.channel](ROOT_FOLDER))
-    except (OSError, VersionError, subprocess.CalledProcessError) as error:
+        if args.command == "stale-rc":
+            print("\n".join(stale_candidate_tags(ROOT_FOLDER, args.version)))
+        else:
+            print(_RESOLVERS[args.command](ROOT_FOLDER))
+    except (OSError, ValueError, VersionError, subprocess.CalledProcessError) as error:
         detail = getattr(error, "stderr", "") or error
-        print(f"[ERROR] Cannot resolve the {args.channel} version: {detail}", file=sys.stderr)
+        print(f"[ERROR] Cannot resolve the {args.command} version: {detail}", file=sys.stderr)
         return 1
     return 0
 

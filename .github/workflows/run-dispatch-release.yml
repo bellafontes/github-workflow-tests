@@ -1,6 +1,6 @@
 name: Dispatch Release (Oficial)
 
-run-name: Release from ${{ github.ref_name }}
+run-name: Dispatching new release from ${{ github.ref_name }}
 
 on:
   workflow_dispatch:

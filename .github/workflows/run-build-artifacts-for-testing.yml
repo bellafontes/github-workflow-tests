@@ -1,6 +1,6 @@
 name: Build Artifacts for Testing
 
-run-name: Build artifacts from ${{ github.ref_name }} (${{ inputs.os }}, Python ${{ inputs.python-version }})
+run-name: Building ${{ github.ref_name }} for testing (${{ inputs.os }}, Python ${{ inputs.python-version }})
 
 on:
   workflow_dispatch:

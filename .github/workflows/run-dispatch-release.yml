@@ -80,7 +80,7 @@ jobs:
     needs: create-release
     permissions:
       contents: write
-    uses: ./.github/workflows/run-releases.yml
+    uses: ./.github/workflows/run-publish-releases-manual.yml
     with:
       tag: v${{ needs.create-release.outputs.version }}
     secrets: inherit

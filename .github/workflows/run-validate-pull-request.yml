@@ -27,6 +27,7 @@ jobs:
         run: uv run ruff format --check src tests scripts build.py
 
   linux:
+    needs: lint
     strategy:
       fail-fast: false
       matrix:

@@ -57,8 +57,7 @@ def declared_impact(description: str) -> str:
     found = {impact.lower() for impact in _CHECKED.findall(description)}
     if len(found) != 1:
         raise VersionError(
-            "select exactly ONE version impact in the PR description: "
-            "PATCH, MINOR or MAJOR"
+            "select exactly ONE version impact in the PR description: PATCH, MINOR or MAJOR"
         )
     return found.pop()
 

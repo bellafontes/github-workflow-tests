@@ -30,13 +30,16 @@ runs:
         for attempt in 1 2 3 4 5; do
           version=$(python3 scripts/resolve_version.py "$CHANNEL")
           tag="v$version"
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null || true)
+          # gh prints the error body on stdout for a missing ref, so the exit status decides.
+          if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            existing=""
+          fi
           if [ "$existing" = "$GITHUB_SHA" ]; then
             reserved=$version
             break
           fi
           if [ -z "$existing" ] && gh api "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null 2>&1; then
+              -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null; then
             reserved=$version
             break
           fi

@@ -27,8 +27,8 @@ def build_report(branch_error: Path, version_error: Path, blob_url: str) -> str:
             "Merge is blocked because the version does not match the declared change.\n\n"
             f"**Reason:** {reason}.\n\n"
             "**How to fix:**\n"
-            f"1. Update the [VERSION]({blob_url}/VERSION) file or adjust the declared change in the "
-            "PR description.\n"
+            f"1. Update the [VERSION]({blob_url}/VERSION) file or adjust the declared change "
+            "in the PR description.\n"
             "2. Push a new commit or edit the PR description — the check runs automatically.\n\n"
             f"See [Version Impact]({readme}#version-impact) in [README.md]({readme})."
         )

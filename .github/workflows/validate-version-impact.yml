@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   version-impact:
-    name: Version impact
+    name: Version and fix-type validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -54,25 +54,14 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           FAILED: ${{ steps.branch.outcome == 'failure' || steps.version.outcome == 'failure' }}
           FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          BLOB_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}
         run: |
-          marker='<!-- version-impact-report -->'
           report="$RUNNER_TEMP/report.md"
+          python3 -m scripts.report_version_check --branch-error "$RUNNER_TEMP/branch.err" \
+            --version-error "$RUNNER_TEMP/version.err" --blob-url "$BLOB_URL" > "$report"
+          marker=$(head -n 1 "$report")
           if [ "$FAILED" = true ]; then
-            {
-              echo "$marker"
-              echo '### Version impact check failed'
-              echo
-              echo 'The merge is blocked until this check passes. It runs again when the branch or the'
-              echo 'description changes. See "Branch Names" and "Version Impact" in README.md.'
-              echo
-              echo '```'
-              cat "$RUNNER_TEMP"/*.err
-              echo '```'
-            } > "$report"
             cat "$report" >> "$GITHUB_STEP_SUMMARY"
-          else
-            printf '%s\n### Version impact check passed\n\nThe issues reported earlier are resolved.\n' \
-              "$marker" > "$report"
           fi
           # The token of a pull request from a fork cannot write comments: the summary is all it gets.
           if [ "$FROM_FORK" = true ]; then

@@ -83,8 +83,8 @@ def main(argv: list[str] | None = None) -> int:
             declared = declared_impact(os.environ.get(args.impact_from_env, ""))
             if declared != bump:
                 raise VersionError(
-                    f"the description declares a {declared} change, "
-                    f"but VERSION makes it a {bump} change"
+                    f"the description indicates a {declared.upper()} change, "
+                    f"but the VERSION file is set to {bump.upper()}"
                 )
         elif bump == "patch" and _FEATURE.search(messages):
             print(

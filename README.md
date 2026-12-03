@@ -43,14 +43,17 @@ The hooks are installed once per clone and can be skipped with `--no-verify`; on
 pull request.
 
 The **Protect main** ruleset requires a pull request to change `main`, refuses force pushes and the deletion of
-`main`, allows only merge commits and squashes, and blocks the merge until these checks pass: `Version impact`,
-`Lint (ruff)`, `linux (3.11) / (linux, python 3.11)` and `linux (3.15) / (linux, python 3.15)`. A required check must
-report on every pull request, so neither workflow that runs them has a paths filter. Renaming a job, or changing the
-Python versions of the matrix, renames its check: update the ruleset in the same change.
+`main`, allows only merge commits and squashes, and blocks the merge until these checks pass:
+`Version and fix-type validation`, `Lint (ruff)`, `linux (3.11) / (linux, python 3.11)` and
+`linux (3.15) / (linux, python 3.15)`. A required check must report on every pull request, so neither workflow that
+runs them has a paths filter. Renaming a job, or changing the Python versions of the matrix, renames its check:
+update the ruleset in the same change.
 
-When **Version impact** fails, the workflow posts one comment with the errors on the pull request and edits that same
-comment on every later run, so that it reads as passed once the issues are fixed. A pull request from a fork cannot
-receive comments from the workflow; its errors appear in the run summary instead.
+When **Version and fix-type validation** fails, the workflow posts one comment on the pull request, titled
+"Version and fix-type validation failed", with the reason of each failure, how to fix it, and links to `VERSION` and
+to this file. It edits that same comment on every later run, so that it reads as passed once the issues are fixed.
+`scripts/report_version_check.py` writes the comment. A pull request from a fork cannot receive comments from the
+workflow; its report appears in the run summary instead.
 
 ```bash
 uv sync
@@ -69,7 +72,7 @@ uv run pre-commit install
 | 8 | Select Minor while `VERSION` is unchanged.                                | **Validate Version Impact** fails.                    |
 | 9 | Edit the description to select Patch.                                     | **Validate Version Impact** runs again and passes.    |
 | 10 | Push a branch named `Feature/AddModulo`.                                 | The `pre-push` hook refuses: not `<type>/<description>`. |
-| 11 | Open a pull request from that branch with `--no-verify`.                 | **Validate Version Impact** fails and comments the branch name error; the merge is blocked. |
+| 11 | Open a pull request from that branch with `--no-verify`.                 | **Version and fix-type validation** fails and comments the branch name error; the merge is blocked. |
 | 12 | Fix the cause of the failure of scenario 11 or 7.                        | The check passes, the same comment reads as passed, and the merge is allowed. |
 
 ## Branch Names

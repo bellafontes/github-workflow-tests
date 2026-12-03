@@ -40,6 +40,10 @@ The commit that introduces `VERSION` on `main` resolves to patch `0`.
 | 7 | Dispatch a pre-release with `os` set to `linux`, or from another branch.   | A development version naming the commit; no tag and no Release.       |
 | 8 | Dispatch a release from a branch other than `main`.                        | The run fails at the "Require main" step.                              |
 | 9 | After every dispatch that publishes, inspect the Actions list.             | No separate **Publish Release** run triggered by `release: published`. |
+| 10 | Before releasing `X.Y.Z`, the version the next release resolves to, create a Release by hand on the GitHub page with the new tag `vX.Y.Z-rc.9` targeting a branch other than `main`; then dispatch an rc. | **Publish Release** runs from the `release: published` event and attaches 15 archives stamped `X.Y.Z-rc.9`. The next rc resolves to `X.Y.Z-rc.10`. |
+
+A Release created by hand bypasses the version resolution, the `main` requirement and the test matrix: its tag is
+taken as the version, and any `vX.Y.Z` or `vX.Y.Z-rc.N` tag it creates is counted by later dispatches.
 
 Tags, Releases and assets are created with `GITHUB_TOKEN`. The repository setting under Settings, Actions, General,
 Workflow permissions must allow workflows to request write access.

@@ -1,4 +1,4 @@
-name: Dispatch Release
+name: Dispatch Release (Oficial)
 
 run-name: Release from ${{ github.ref_name }}
 

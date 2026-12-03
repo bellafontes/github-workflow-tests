@@ -1,4 +1,4 @@
-name: Validate Version Impact
+name: Version and fix-type validation
 
 # No paths filter: a required check must report on every pull request, and the description can
 # change without any file changing.

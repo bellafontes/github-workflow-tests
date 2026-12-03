@@ -1,4 +1,4 @@
-name: Validate Pull Request
+name: Validate PR
 
 # No paths filter: its checks are required, and a required check must report on every pull request.
 on:

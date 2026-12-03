@@ -1,15 +1,8 @@
-name: Validate Pull Request
+name: Validate PR
 
+# No paths filter: its checks are required, and a required check must report on every pull request.
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'build.py'
-      - 'scripts/**'
-      - 'pyproject.toml'
-      - '.github/workflows/**.yml'
-      - '.github/actions/**'
 
 permissions:
   contents: read
@@ -34,6 +27,7 @@ jobs:
         run: uv run ruff format --check src tests scripts build.py
 
   linux:
+    needs: lint
     strategy:
       fail-fast: false
       matrix:

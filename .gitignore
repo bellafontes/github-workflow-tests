@@ -153,6 +153,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.venv-py3*/
 env/
 venv/
 ENV/
@@ -210,6 +211,8 @@ tempCodeRunnerFile.py
 
 # Ruff stuff:
 .ruff_cache/
+
+.idea/
 
 # PyPI configuration file
 .pypirc

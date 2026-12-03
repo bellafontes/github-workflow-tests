@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(rtk proxy *)",
+      "Bash(rtk proxy *)",
+      "Bash(rtk git push *)",
+      "Bash(rtk git push)"
+    ],
+    "deny": [
+      "Bash(rtk git push --force*)",
+      "Bash(rtk git push -f*)",
+      "Bash(rtk proxy git push --force*)",
+      "Bash(rtk proxy git push -f*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "PowerShell(rtk proxy git push --force*)",
+      "PowerShell(rtk proxy git push -f*)",
+      "Bash(rtk git * --no-verify*)",
+      "Bash(rtk proxy git * --no-verify*)",
+      "Bash(git * --no-verify*)",
+      "PowerShell(rtk proxy git * --no-verify*)"
+    ]
+  }
+}

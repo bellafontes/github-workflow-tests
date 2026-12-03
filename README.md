@@ -15,11 +15,11 @@ produce: patch `0` of the new series when the branch changes `VERSION`, otherwis
 | Run on any branch, operating system or Python version   | **Build Artifacts for Testing** | `v1.0.3-rc.2`  | No           | Run artifacts        |
 | Run on `main`                                           | **Build Artifacts for Testing** | `v1.0.3`, kept | No           | Run artifacts        |
 | Merge into `main`                                       | **Tag Merge**                  | `v1.0.3`       | No           | None                 |
-| Release of the tip of `main`                            | **Dispatch Release**           | `v1.0.3`, kept | Yes          | Attached to the page |
+| Release of the tip of `main`                            | **Dispatch Release (Oficial)**           | `v1.0.3`, kept | Yes          | Attached to the page |
 
 - Every run of **Build Artifacts for Testing** consumes a candidate number, whichever platforms it builds. The tag is
   created before the build, so a failed build also consumes its number.
-- **Dispatch Release** removes every `-rc` tag whose version is lower than or equal to the released version.
+- **Dispatch Release (Oficial)** removes every `-rc` tag whose version is lower than or equal to the released version.
 - Release candidates are predictions: when two pull requests are open at the same time, both resolve candidates of
   the same version, and the one merged second becomes the next patch.
 
@@ -35,12 +35,25 @@ in a commit header or by a `BREAKING CHANGE:` footer, that does not bump the maj
 | Layer                                   | Runs                                        | Checks                                                                  |
 |-----------------------------------------|---------------------------------------------|-------------------------------------------------------------------------|
 | `commit-msg` hook                       | On every commit                             | The header follows Conventional Commits: `<type>(<scope>)!: <summary>`. |
-| `pre-push` hook                         | On every push                               | The `VERSION` step and breaking changes; warns about a feature in a patch. |
+| `pre-push` hook                         | On every push                               | The branch name; the `VERSION` step and breaking changes; warns about a feature in a patch. |
 | Pull request template                   | When a pull request is opened on GitHub     | Asks for exactly one of Patch, Minor and Major.                         |
-| **Validate Version Impact** workflow    | When a pull request is opened, edited or updated | The selected impact matches the `VERSION` change.                 |
+| **Version and fix-type validation** workflow    | When a pull request is opened, edited or updated | The branch name; the selected impact matches the `VERSION` change. On failure, comments on the pull request with the errors. |
 
 The hooks are installed once per clone and can be skipped with `--no-verify`; only the workflow applies to every
 pull request.
+
+The **Protect main** ruleset requires a pull request to change `main`, refuses force pushes and the deletion of
+`main`, allows only merge commits and squashes, and blocks the merge until these checks pass:
+`version impact`, `Lint (ruff)`, `linux (3.11) / (linux, python 3.11)` and
+`linux (3.15) / (linux, python 3.15)`. A required check must report on every pull request, so neither workflow that
+runs them has a paths filter. Renaming a job, or changing the Python versions of the matrix, renames its check:
+update the ruleset in the same change.
+
+When the `version impact` check of the **Version and fix-type validation** workflow fails, it posts one comment on
+the pull request, titled "Version and fix-type validation failed", with the reason of each failure, how to fix it, and
+links to `VERSION` and to this file. It edits that same comment on every later run, so that it reads as passed once
+the issues are fixed. `scripts/report_version_check.py` writes the comment. A pull request from a fork cannot receive
+comments from the workflow; its report appears in the run summary instead.
 
 ```bash
 uv sync
@@ -55,9 +68,24 @@ uv run pre-commit install
 | 4 | Push a branch that changes `VERSION` from `1.1` to `1.3`.                 | The `pre-push` hook refuses: not a valid next step.   |
 | 5 | Push a branch that changes `VERSION` from `1.1` to `2.1`.                 | Refused: a major bump resets the minor.               |
 | 6 | Push a branch with a `feat!:` commit and `VERSION` changed to `1.2`.      | Refused: a breaking change requires a major bump.     |
-| 7 | Open a pull request with no impact selected, or with two.                 | **Validate Version Impact** fails.                    |
-| 8 | Select Minor while `VERSION` is unchanged.                                | **Validate Version Impact** fails.                    |
-| 9 | Edit the description to select Patch.                                     | **Validate Version Impact** runs again and passes.    |
+| 7 | Open a pull request with no impact selected, or with two.                 | **Version and fix-type validation** fails.                    |
+| 8 | Select Minor while `VERSION` is unchanged.                                | **Version and fix-type validation** fails.                    |
+| 9 | Edit the description to select Patch.                                     | **Version and fix-type validation** runs again and passes.    |
+| 10 | Push a branch named `Feature/AddModulo`.                                 | The `pre-push` hook refuses: not `<type>/<description>`. |
+| 11 | Open a pull request from that branch with `--no-verify`.                 | **Version and fix-type validation** fails and comments the branch name error; the merge is blocked. |
+| 12 | Fix the cause of the failure of scenario 11 or 7.                        | The check passes, the same comment reads as passed, and the merge is allowed. |
+
+## Branch Names
+
+Every branch other than `main` is named `<type>/<description>`. `<type>` is one of the Conventional Commits types
+accepted in commit headers: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`,
+`test`. `<description>` is lowercase kebab-case: letters, digits and single hyphens, optionally led by an issue
+number, as in `feat/add-modulo` or `fix/123-division-by-zero`. `scripts/check_branch_name.py` implements the rule.
+
+- Choose the type of the main subject of the branch. The type does not set the version impact: `VERSION` does.
+- Do not name a branch after a version (`v1.2.0`, `release/1.2`): tags carry versions, and a branch with the name of
+  a tag makes the reference ambiguous.
+- Do not create `develop` or `release/*` branches: releases are cut from the tip of `main`.
 
 ## Local Build
 
@@ -79,11 +107,11 @@ The tip of `main` is tagged `v1.0.1` when these scenarios start.
 | 4  | Run **Build Artifacts for Testing** on `main`.                                      | Archives stamped `1.0.2`; no new tag.                                                                     |
 | 5  | Run **Build Artifacts for Testing** on a branch that changes `VERSION` to `1.1`.   | Tag `v1.1.0-rc.1`.                                                                                        |
 | 6  | Run **Build Artifacts for Testing** on a branch that is already merged.            | The run fails: the commit is already merged into `main`.                                                  |
-| 7  | Dispatch **Dispatch Release** on `main`.                                            | Release page for `v1.0.2`, notes since `v1.0.1`, 15 archives, and every `-rc` tag up to `1.0.2` removed. |
+| 7  | Dispatch **Dispatch Release (Oficial)** on `main`.                                            | Release page for `v1.0.2`, notes since `v1.0.1`, 15 archives, and every `-rc` tag up to `1.0.2` removed. |
 | 8  | Repeat scenario 7.                                                                  | The run fails: `v1.0.2` already has a Release.                                                            |
-| 9  | Dispatch **Dispatch Release** from a branch other than `main`.                      | The run fails at the "Require main" step.                                                                 |
-| 10 | After every run that publishes, inspect the Actions list.                           | No separate **Publish Release** run triggered by `release: published`.                                    |
-| 11 | Create a Release by hand on the GitHub page.                                        | **Publish Release** runs from the `release: published` event and attaches the archives.                  |
+| 9  | Dispatch **Dispatch Release (Oficial)** from a branch other than `main`.                      | The run fails at the "Require main" step.                                                                 |
+| 10 | After every run that publishes, inspect the Actions list.                           | No separate **Publish Release (Manual)** run triggered by `release: published`.                                    |
+| 11 | Create a Release by hand on the GitHub page.                                        | **Publish Release (Manual)** runs from the `release: published` event and attaches the archives.                  |
 
 A Release created by hand bypasses the version resolution, the `main` requirement and the test matrix: its tag is
 taken as the version, and any `vX.Y.Z` or `vX.Y.Z-rc.N` tag it creates is counted by later runs.

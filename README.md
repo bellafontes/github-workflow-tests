@@ -112,9 +112,12 @@ The tip of `main` is tagged `v1.0.1` when these scenarios start.
 | 9  | Dispatch **Dispatch Release (Oficial)** from a branch other than `main`.                      | The run fails at the "Require main" step.                                                                 |
 | 10 | After every run that publishes, inspect the Actions list.                           | No separate **Publish Release (Manual)** run triggered by `release: published`.                                    |
 | 11 | Create a Release by hand on the GitHub page.                                        | **Publish Release (Manual)** runs from the `release: published` event and attaches the archives.                  |
+| 12 | Create a Release by hand with a tag that is not the version of its commit.             | **Publish Release (Manual)** fails at "Validate the release tag" and removes the Release and its tag. |
 
-A Release created by hand bypasses the version resolution, the `main` requirement and the test matrix: its tag is
-taken as the version, and any `vX.Y.Z` or `vX.Y.Z-rc.N` tag it creates is counted by later runs.
+A Release created by hand bypasses the `main` requirement and the test matrix of **Dispatch Release (Oficial)**, but
+not the version resolution: its tag must be the version its commit resolves to on `main`, which is the tag that
+**Tag Merge** gave the merge. Otherwise **Publish Release (Manual)** fails before building, and removes the Release
+and, for a `vX.Y.Z` tag, the tag, which would block the next **Tag Merge**.
 
 Tags, Releases and assets are created with `GITHUB_TOKEN`, so no workflow is triggered by them. The repository
 setting under Settings, Actions, General, Workflow permissions must allow workflows to request write access.

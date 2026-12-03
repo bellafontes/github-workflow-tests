@@ -101,6 +101,12 @@ def resolve_release_version(root: Path = ROOT_FOLDER, main: str = MAIN_REF) -> s
     return resolve_base(root)
 
 
+def check_release_tag(tag: str, root: Path = ROOT_FOLDER, main: str = MAIN_REF) -> None:
+    expected = f"v{resolve_release_version(root, main)}"
+    if tag != expected:
+        raise VersionError(f"{tag} is not the version of its commit, which resolves to {expected}")
+
+
 def resolve_candidate_version(root: Path = ROOT_FOLDER, main: str = MAIN_REF) -> str:
     _require_full_history(root)
     if _is_ancestor(root, "HEAD", main):
@@ -164,15 +170,24 @@ def main(argv: list[str] | None = None) -> int:
         commands.add_parser(channel)
     stale = commands.add_parser("stale-rc", help="List candidate tags superseded by a release.")
     stale.add_argument("version")
+    check = commands.add_parser(
+        "check-release", help="Require a tag to be the version of its commit."
+    )
+    check.add_argument("tag")
     args = parser.parse_args(argv)
     try:
         if args.command == "stale-rc":
             print("\n".join(stale_candidate_tags(ROOT_FOLDER, args.version)))
+        elif args.command == "check-release":
+            check_release_tag(args.tag)
         else:
             print(_RESOLVERS[args.command](ROOT_FOLDER))
     except (OSError, ValueError, VersionError, subprocess.CalledProcessError) as error:
         detail = getattr(error, "stderr", "") or error
-        print(f"[ERROR] Cannot resolve the {args.command} version: {detail}", file=sys.stderr)
+        if args.command == "check-release":
+            print(f"[ERROR] Release tag check failed: {detail}", file=sys.stderr)
+        else:
+            print(f"[ERROR] Cannot resolve the {args.command} version: {detail}", file=sys.stderr)
         return 1
     return 0
 

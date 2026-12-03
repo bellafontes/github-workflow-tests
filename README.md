@@ -35,9 +35,9 @@ in a commit header or by a `BREAKING CHANGE:` footer, that does not bump the maj
 | Layer                                   | Runs                                        | Checks                                                                  |
 |-----------------------------------------|---------------------------------------------|-------------------------------------------------------------------------|
 | `commit-msg` hook                       | On every commit                             | The header follows Conventional Commits: `<type>(<scope>)!: <summary>`. |
-| `pre-push` hook                         | On every push                               | The `VERSION` step and breaking changes; warns about a feature in a patch. |
+| `pre-push` hook                         | On every push                               | The branch name; the `VERSION` step and breaking changes; warns about a feature in a patch. |
 | Pull request template                   | When a pull request is opened on GitHub     | Asks for exactly one of Patch, Minor and Major.                         |
-| **Validate Version Impact** workflow    | When a pull request is opened, edited or updated | The selected impact matches the `VERSION` change.                 |
+| **Validate Version Impact** workflow    | When a pull request is opened, edited or updated | The branch name; the selected impact matches the `VERSION` change. |
 
 The hooks are installed once per clone and can be skipped with `--no-verify`; only the workflow applies to every
 pull request.
@@ -58,6 +58,20 @@ uv run pre-commit install
 | 7 | Open a pull request with no impact selected, or with two.                 | **Validate Version Impact** fails.                    |
 | 8 | Select Minor while `VERSION` is unchanged.                                | **Validate Version Impact** fails.                    |
 | 9 | Edit the description to select Patch.                                     | **Validate Version Impact** runs again and passes.    |
+| 10 | Push a branch named `Feature/AddModulo`.                                 | The `pre-push` hook refuses: not `<type>/<description>`. |
+| 11 | Open a pull request from that branch with `--no-verify`.                 | **Validate Version Impact** fails at "Check branch name". |
+
+## Branch Names
+
+Every branch other than `main` is named `<type>/<description>`. `<type>` is one of the Conventional Commits types
+accepted in commit headers: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`,
+`test`. `<description>` is lowercase kebab-case: letters, digits and single hyphens, optionally led by an issue
+number, as in `feat/add-modulo` or `fix/123-division-by-zero`. `scripts/check_branch_name.py` implements the rule.
+
+- Choose the type of the main subject of the branch. The type does not set the version impact: `VERSION` does.
+- Do not name a branch after a version (`v1.2.0`, `release/1.2`): tags carry versions, and a branch with the name of
+  a tag makes the reference ambiguous.
+- Do not create `develop` or `release/*` branches: releases are cut from the tip of `main`.
 
 ## Local Build
 

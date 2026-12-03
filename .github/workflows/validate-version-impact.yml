@@ -23,6 +23,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
+      - name: Check branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python3 -m scripts.check_branch_name --branch "$HEAD_REF"
+
       - name: Check version impact
         env:
           PR_BODY: ${{ github.event.pull_request.body }}

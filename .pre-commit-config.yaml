@@ -9,6 +9,14 @@ repos:
         language: python
         stages: [commit-msg]
 
+      - id: branch-name
+        name: Branch name
+        entry: python -m scripts.check_branch_name
+        language: python
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
+
       - id: version-bump
         name: VERSION bump
         entry: python -m scripts.check_version_bump

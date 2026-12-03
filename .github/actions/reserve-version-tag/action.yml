@@ -25,11 +25,13 @@ runs:
       run: |
         # Concurrent runs can resolve the same candidate number. The tag API rejects the second
         # creation, so the loop refreshes the tags and resolves again. A final version resolves
-        # to the same tag every time and is accepted when it already points at this commit; a candidate never is.
+        # to the same tag every time and is accepted when it already points at this commit; a
+        # candidate never is.
         reserved=""
         for attempt in 1 2 3 4 5; do
           version=$(python3 scripts/resolve_version.py "$CHANNEL")
           tag="v$version"
+          echo "Attempt $attempt: $tag"
           # gh prints the error body on stdout for a missing ref, so the exit status decides.
           if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
             existing=""

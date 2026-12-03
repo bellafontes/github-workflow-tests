@@ -25,7 +25,7 @@ runs:
       run: |
         # Concurrent runs can resolve the same candidate number. The tag API rejects the second
         # creation, so the loop refreshes the tags and resolves again. A final version resolves
-        # to the same tag every time and is accepted when it already points at this commit.
+        # to the same tag every time and is accepted when it already points at this commit; a candidate never is.
         reserved=""
         for attempt in 1 2 3 4 5; do
           version=$(python3 scripts/resolve_version.py "$CHANNEL")
@@ -34,7 +34,9 @@ runs:
           if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
             existing=""
           fi
-          if [ "$existing" = "$GITHUB_SHA" ]; then
+          # Only a final version may reuse its tag. A candidate tag that already exists belongs
+          # to another run, even on the same commit, so the loop moves to the next number.
+          if [ "$existing" = "$GITHUB_SHA" ] && [[ "$version" != *-rc.* ]]; then
             reserved=$version
             break
           fi

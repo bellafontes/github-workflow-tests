@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -24,12 +25,68 @@ jobs:
           fetch-depth: 0
 
       - name: Check branch name
+        id: branch
+        continue-on-error: true
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: python3 -m scripts.check_branch_name --branch "$HEAD_REF"
+        run: |
+          status=0
+          python3 -m scripts.check_branch_name --branch "$HEAD_REF" 2> "$RUNNER_TEMP/branch.err" || status=$?
+          cat "$RUNNER_TEMP/branch.err" >&2
+          exit "$status"
 
       - name: Check version impact
+        id: version
+        continue-on-error: true
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_REF: origin/${{ github.base_ref }}
-        run: python3 -m scripts.check_version_bump --main "$BASE_REF" --impact-from-env PR_BODY
+        run: |
+          status=0
+          python3 -m scripts.check_version_bump --main "$BASE_REF" --impact-from-env PR_BODY \
+            2> "$RUNNER_TEMP/version.err" || status=$?
+          cat "$RUNNER_TEMP/version.err" >&2
+          exit "$status"
+
+      - name: Report on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          FAILED: ${{ steps.branch.outcome == 'failure' || steps.version.outcome == 'failure' }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          marker='<!-- version-impact-report -->'
+          report="$RUNNER_TEMP/report.md"
+          if [ "$FAILED" = true ]; then
+            {
+              echo "$marker"
+              echo '### Version impact check failed'
+              echo
+              echo 'The merge is blocked until this check passes. It runs again when the branch or the'
+              echo 'description changes. See "Branch Names" and "Version Impact" in README.md.'
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP"/*.err
+              echo '```'
+            } > "$report"
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s\n### Version impact check passed\n\nThe issues reported earlier are resolved.\n' \
+              "$marker" > "$report"
+          fi
+          # The token of a pull request from a fork cannot write comments: the summary is all it gets.
+          if [ "$FROM_FORK" = true ]; then
+            exit 0
+          fi
+          comment_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" \
+              -F body=@"$report" --silent
+          elif [ "$FAILED" = true ]; then
+            gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body-file "$report"
+          fi
+
+      - name: Fail when a check failed
+        if: steps.branch.outcome == 'failure' || steps.version.outcome == 'failure'
+        run: exit 1

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   version-impact:
-    name: Version and fix-type validation
+    name: version impact
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

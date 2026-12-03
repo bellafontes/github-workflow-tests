@@ -47,7 +47,7 @@
 ## Versioning & Git Rules (Non-Negotiable)
 
 The `README.md` sections "Versioning", "Version Impact" and "Branch Names" are the source of truth. The hooks
-(`commit-msg`, `pre-push`) and the **Validate Version Impact** workflow enforce them; never bypass them with
+(`commit-msg`, `pre-push`) and the **Version and fix-type validation** workflow enforce them; never bypass them with
 `--no-verify`.
 
 1. **Branch Names:**

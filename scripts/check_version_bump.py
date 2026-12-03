@@ -44,7 +44,7 @@ def classify_bump(root: Path, main: str = MAIN_REF) -> str:
         return "major"
     raise VersionError(
         f"VERSION {_format(series)} is not a valid next step from {_format(main_series)} on main; "
-        f"use {major}.{minor + 1} for a minor change or {major + 1}.0 for a major change"
+        f"use {major}.{minor + 1} for a MINOR change or {major + 1}.0 for a MAJOR change"
     )
 
 
@@ -57,8 +57,8 @@ def declared_impact(description: str) -> str:
     found = {impact.lower() for impact in _CHECKED.findall(description)}
     if len(found) != 1:
         raise VersionError(
-            "select exactly one version impact in the pull request description: "
-            "Patch, Minor or Major"
+            "select exactly ONE version impact in the PR description: "
+            "PATCH, MINOR or MAJOR"
         )
     return found.pop()
 
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--impact-from-env",
         metavar="VARIABLE",
-        help="Environment variable holding the pull request description to check against.",
+        help="Environment variable holding the PR description to check against.",
     )
     args = parser.parse_args(argv)
     try:

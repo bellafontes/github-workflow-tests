@@ -83,6 +83,10 @@ The `README.md` sections "Versioning", "Version Impact" and "Branch Names" are t
       exit with a non-zero code. NEVER let a stack trace reach the user or a workflow log for an expected failure;
       catch it and report it in that format.
     - Hooks and workflows call scripts as modules from the repository root: `python -m scripts.<name>`.
+    - Workflow files under `.github/workflows/` are named `pipeline-<name>.yml` when they are reusable and run only
+      through `workflow_call`, and `run-<name>.yml` when an event triggers them (`push`, `pull_request`, `release`,
+      `workflow_dispatch`). The file name does not change the check names: those come from the job `name`, and a
+      required check renamed there must be renamed in the **Protect main** ruleset as well.
 2. **Architecture & Standards:**
     - Python 3.11 through 3.15 standards.
     - Follow SOLID principles, Protocol interfaces, and Strategy patterns where they simplify the code.

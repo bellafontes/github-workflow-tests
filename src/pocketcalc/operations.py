@@ -12,3 +12,7 @@ def multiply(left: float, right: float) -> float:
 
 def divide(left: float, right: float) -> float:
     return left / right
+
+
+def power(base: float, exponent: float) -> float:
+    return base**exponent

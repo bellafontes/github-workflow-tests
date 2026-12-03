@@ -1,0 +1,27 @@
+name: Tag Merge
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# No concurrency group: each push tags its own commit with a version derived from its own
+# history, so runs never compete for a tag, and a group would cancel pending pushes.
+jobs:
+  tag-merge:
+    name: Tag merged version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Reserve version tag
+        uses: ./.github/actions/reserve-version-tag
+        with:
+          channel: release

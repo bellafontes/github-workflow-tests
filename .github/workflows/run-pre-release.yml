@@ -1,6 +1,6 @@
-name: Dispatch Pre Release
+name: Build Artifacts for Testing
 
-run-name: Pre Release from ${{ github.ref_name }} (${{ inputs.os }}, Python ${{ inputs.python-version }})
+run-name: Build artifacts from ${{ github.ref_name }} (${{ inputs.os }}, Python ${{ inputs.python-version }})
 
 on:
   workflow_dispatch:
@@ -31,46 +31,28 @@ on:
 permissions:
   contents: read
 
-# Dispatches with different inputs on the same branch run side by side; only a repeated dispatch
-# of the same combination cancels the one in progress.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.os }}-${{ inputs.python-version }}
-  cancel-in-progress: true
-
 jobs:
-  # A release candidate needs the whole matrix: only a dispatch on main with os and python-version
-  # both set to all resolves X.Y.Z-rc.N and ends with its tag. Any other dispatch builds a dev
-  # version that names the commit and publishes nothing, so the patch count and the rc numbering
-  # only ever advance from a fully tested main.
+  # Every run stamps a version and tags it before building. A commit on the first-parent chain of
+  # main carries its final version; any other commit gets the next release candidate of the
+  # version its merge would produce. The tag is created up front, so a failed build still
+  # consumes its candidate number.
   resolve-version:
     name: Resolve version
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
-      version: ${{ steps.resolve.outputs.version }}
-      publish: ${{ steps.resolve.outputs.publish }}
+      version: ${{ steps.reserve.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Resolve version
-        id: resolve
-        shell: bash
-        env:
-          OS: ${{ inputs.os }}
-          PYTHON_VERSION: ${{ inputs.python-version }}
-        run: |
-          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$OS" = "all" ] && [ "$PYTHON_VERSION" = "all" ]; then
-            channel=rc
-            publish=true
-          else
-            channel=dev
-            publish=false
-          fi
-          version=$(python3 scripts/resolve_version.py "$channel")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
-          echo "Resolved $channel version: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Reserve version tag
+        id: reserve
+        uses: ./.github/actions/reserve-version-tag
+        with:
+          channel: testing
 
   linux:
     needs: resolve-version
@@ -115,33 +97,4 @@ jobs:
       timeout-minutes: 40
       upload-extension: true
       build-version: ${{ needs.resolve-version.outputs.version }}
-    secrets: inherit
-
-  # The implicit success() keeps this job from running unless every build and test job passed.
-  publish-pre-release:
-    name: Publish pre-release
-    needs: [ resolve-version, linux, macos, windows ]
-    if: ${{ needs.resolve-version.outputs.publish == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: release-versioning
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Create tagged release
-        uses: ./.github/actions/create-tagged-release
-        with:
-          version: ${{ needs.resolve-version.outputs.version }}
-          prerelease: 'true'
-
-  publish-pre-release-assets:
-    needs: [ resolve-version, publish-pre-release ]
-    permissions:
-      contents: write
-    uses: ./.github/workflows/run-releases.yml
-    with:
-      tag: v${{ needs.resolve-version.outputs.version }}
     secrets: inherit

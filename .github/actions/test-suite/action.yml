@@ -1,0 +1,9 @@
+name: 'Test Suite'
+description: 'Run the test suite'
+
+runs:
+  using: composite
+  steps:
+    - name: Pytest
+      shell: bash
+      run: uv run pytest -v

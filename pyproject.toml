@@ -1,0 +1,31 @@
+[project]
+name = "pocketcalc"
+# Unused: the project is virtual, and build.py stamps the released version.
+version = "0.0.0"
+description = "Minimal calculator used to exercise release automation"
+readme = "README.md"
+requires-python = ">=3.11, <3.16"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra --strict-markers --tb=short --import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "scripts"]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pocketcalc", "scripts"]
+lines-after-imports = 2

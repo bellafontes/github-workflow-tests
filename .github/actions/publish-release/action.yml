@@ -1,0 +1,17 @@
+name: 'Publish Release'
+description: 'Upload the built archive to the Release'
+
+inputs:
+  tag:
+    required: true
+    description: 'Release tag the assets are uploaded to'
+
+runs:
+  using: composite
+  steps:
+    - name: Upload Release Asset
+      shell: bash
+      run: gh release upload "$TAG" build/artifact/*.zip
+      env:
+        TAG: ${{ inputs.tag }}
+        GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,51 @@
+name: Reusable Pipeline to MacOS
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        required: true
+        type: string
+      timeout-minutes:
+        required: true
+        type: number
+      upload-extension:
+        required: false
+        type: boolean
+        default: false
+      build-version:
+        description: 'Version stamped by build.py; empty resolves a dev version'
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  run-macos:
+    name: (macos, python ${{ inputs.python-version }})
+    runs-on: macos-15
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Build Archive
+        env:
+          POCKETCALC_BUILD_VERSION: ${{ inputs.build-version }}
+        run: uv run python build.py
+
+      - name: Upload Archive
+        if: ${{ inputs.upload-extension }}
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          archive: false
+          retention-days: 14
+          path: build/artifact/*.zip
+          if-no-files-found: error
+
+      - name: Run Test Suite
+        uses: ./.github/actions/test-suite

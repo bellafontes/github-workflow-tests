@@ -1,0 +1,55 @@
+name: Dispatch Release
+
+run-name: Release from ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-versioning
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    name: Create release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Require main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        shell: bash
+        run: |
+          echo "::error::Releases are cut from main only; this run targets $GITHUB_REF."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: resolve
+        shell: bash
+        run: |
+          version=$(python3 scripts/resolve_version.py release)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Create tagged release
+        uses: ./.github/actions/create-tagged-release
+        with:
+          version: ${{ steps.resolve.outputs.version }}
+          prerelease: 'false'
+
+  publish-assets:
+    needs: create-release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/run-releases.yml
+    with:
+      tag: v${{ needs.create-release.outputs.version }}
+    secrets: inherit

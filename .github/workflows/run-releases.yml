@@ -1,0 +1,61 @@
+name: Publish Release
+
+on:
+  release:
+    types:
+      - published
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag, for example v3.0.1'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+# Keyed by tag: when called, github.workflow is the caller's name, so a workflow-and-ref group
+# could collide with the caller's own group.
+concurrency:
+  group: publish-release-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    uses: ./.github/workflows/pipeline-release.yml
+    with:
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      python-version: ${{ matrix.python-version }}
+      os-system: 'ubuntu-latest'
+      timeout-minutes: 30
+    secrets: inherit
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.11", "3.12", "3.13", "3.14", "3.15" ]
+    uses: ./.github/workflows/pipeline-release.yml
+    with:
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      python-version: ${{ matrix.python-version }}
+      os-system: 'macos-15'
+      timeout-minutes: 30
+    secrets: inherit
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.11", "3.12", "3.13", "3.14", "3.15" ]
+    uses: ./.github/workflows/pipeline-release.yml
+    with:
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      python-version: ${{ matrix.python-version }}
+      os-system: 'windows-latest'
+      timeout-minutes: 30
+    secrets: inherit

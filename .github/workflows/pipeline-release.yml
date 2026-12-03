@@ -1,0 +1,49 @@
+name: Reusable Pipeline to Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      os-system:
+        required: true
+        type: string
+      python-version:
+        required: true
+        type: string
+      timeout-minutes:
+        required: true
+        type: number
+
+jobs:
+  run-release:
+    name: (release ${{ inputs.os-system }}-${{ inputs.python-version }})
+    runs-on: ${{ inputs.os-system }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-tags: true
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Build Archive
+        env:
+          POCKETCALC_BUILD_VERSION: ${{ inputs.tag }}
+        run: uv run python build.py
+
+      - name: Verify stamped version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: grep -qF "__version__ = \"${TAG#v}\"" src/pocketcalc/_version.py
+
+      - name: Publish Release
+        uses: ./.github/actions/publish-release
+        with:
+          tag: ${{ inputs.tag }}

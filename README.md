@@ -26,6 +26,39 @@ produce: patch `0` of the new series when the branch changes `VERSION`, otherwis
 Pull requests must be merged with a merge commit or by squashing. A rebase merge places every commit of the branch
 on the first-parent chain and advances the patch more than once.
 
+## Version Impact
+
+Every change is a patch, a minor or a major change. A patch leaves `VERSION` unchanged; a minor change moves it to
+`X.(Y+1)`; a major change moves it to `(X+1).0`. Any other value is refused, as is a breaking change, marked by `!`
+in a commit header or by a `BREAKING CHANGE:` footer, that does not bump the major.
+
+| Layer                                   | Runs                                        | Checks                                                                  |
+|-----------------------------------------|---------------------------------------------|-------------------------------------------------------------------------|
+| `commit-msg` hook                       | On every commit                             | The header follows Conventional Commits: `<type>(<scope>)!: <summary>`. |
+| `pre-push` hook                         | On every push                               | The `VERSION` step and breaking changes; warns about a feature in a patch. |
+| Pull request template                   | When a pull request is opened on GitHub     | Asks for exactly one of Patch, Minor and Major.                         |
+| **Validate Version Impact** workflow    | When a pull request is opened, edited or updated | The selected impact matches the `VERSION` change.                 |
+
+The hooks are installed once per clone and can be skipped with `--no-verify`; only the workflow applies to every
+pull request.
+
+```bash
+uv sync
+uv run pre-commit install
+```
+
+| # | Action                                                                    | Expected result                                       |
+|---|---------------------------------------------------------------------------|-------------------------------------------------------|
+| 1 | `git commit -m "add stuff"`                                               | The `commit-msg` hook refuses the commit.             |
+| 2 | `git commit -m "feat: add modulo"`                                        | Accepted.                                             |
+| 3 | Push a branch with a `feat:` commit and `VERSION` unchanged.              | Accepted, with a warning suggesting a minor bump.     |
+| 4 | Push a branch that changes `VERSION` from `1.1` to `1.3`.                 | The `pre-push` hook refuses: not a valid next step.   |
+| 5 | Push a branch that changes `VERSION` from `1.1` to `2.1`.                 | Refused: a major bump resets the minor.               |
+| 6 | Push a branch with a `feat!:` commit and `VERSION` changed to `1.2`.      | Refused: a breaking change requires a major bump.     |
+| 7 | Open a pull request with no impact selected, or with two.                 | **Validate Version Impact** fails.                    |
+| 8 | Select Minor while `VERSION` is unchanged.                                | **Validate Version Impact** fails.                    |
+| 9 | Edit the description to select Patch.                                     | **Validate Version Impact** runs again and passes.    |
+
 ## Local Build
 
 ```bash

@@ -3,7 +3,19 @@ import sys
 from pathlib import Path
 
 
-TYPES = ("build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test")
+TYPES = (
+    "build",
+    "chore",
+    "ci",
+    "docs",
+    "feat",
+    "fix",
+    "perf",
+    "refactor",
+    "revert",
+    "style",
+    "test",
+)
 _HEADER = re.compile(rf"(?:{'|'.join(TYPES)})(?:\([\w./-]+\))?!?: \S.*")
 _GENERATED = re.compile(r'(?:Merge |Revert "|fixup! |squash! |amend! )')
 
@@ -19,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     print(
         f"[ERROR] Commit message header {header!r} does not follow Conventional Commits.\n"
-        "        Expected '<type>(<scope>)!: <description>', where the scope and '!' are optional.\n"
+        "        Expected '<type>(<scope>)!: <description>'; the scope and '!' are optional.\n"
         f"        Types: {', '.join(TYPES)}.\n"
         "        Mark a breaking change with '!' or a 'BREAKING CHANGE:' footer; it requires a\n"
         "        major VERSION bump.",
